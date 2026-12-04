@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>My SMSPool Orders</h1>
+
+<div class="card">
+  <p><a href="{{ url_for('smspool_catalogue') }}">Back to SMSPool catalogue</a> · <a href="{{ url_for('five_sim_orders') }}">View 5SIM orders</a></p>
+  <p>Refresh an order to check its current status and any SMS reported by SMSPool.</p>
+</div>
+
+{% if attempts %}
+  <div class="card">
+    <h2>Purchase attempts needing review</h2>
+    <p>Pending or uncertain attempts keep the reserved amount on hold. Do not retry them; contact support for reconciliation. Confirmed failures are shown as refunded in your wallet history.</p>
+    <div style="overflow-x:auto">
+      <table>
+        <thead><tr><th>Service ID</th><th>Status</th><th>Amount</th><th>Order ID</th><th>Created</th></tr></thead>
+        <tbody>
+          {% for attempt in attempts %}
+            <tr>
+              <td>{{ attempt.service_id }}</td>
+              <td>{{ attempt.status|title }}{% if attempt.error %}<br>{{ attempt.error }}{% endif %}</td>
+              <td>₦{{ "%.2f"|format(attempt.charge_kobo / 100) }}</td>
+              <td>{{ attempt.provider_order_id or "Not confirmed" }}</td>
+              <td>{{ attempt.created_at }} UTC</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endif %}
+
+{% for r in rows %}
+  <div class="card">
+    <h2>{{ r.service_name }} — {{ r.country }}</h2>
+    <p><strong>Number:</strong> {{ r.phone or "Not returned by SMSPool" }}</p>
+    <p><strong>Status:</strong> {{ r.status }}</p>
+    <p><strong>Charged:</strong> ₦{{ "%.2f"|format(r.customer_charge_kobo / 100) }}</p>
+    <p><strong>Pool:</strong> {{ r.pool_id }}</p>
+    <p><strong>Order ID:</strong> {{ r.provider_order_id }}</p>
+    <p><strong>Created:</strong> {{ r.created_at }} UTC</p>
+    <p><strong>Last checked:</strong> {{ r.updated_at }} UTC</p>
+
+    <form method="post"
+          action="{{ url_for('smspool_refresh_order', order_row_id=r.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit">Refresh status and SMS</button>
+    </form>
+
+    <h3>SMS messages</h3>
+    {% for message in r.sms_messages %}
+      <div class="card">
+        {% if message.full_sms %}
+          <p style="white-space:pre-wrap;overflow-wrap:anywhere">{{ message.full_sms }}</p>
+        {% elif message.sms %}
+          <p style="white-space:pre-wrap;overflow-wrap:anywhere">{{ message.sms }}</p>
+        {% else %}
+          <pre style="white-space:pre-wrap;overflow-wrap:anywhere">{{ message }}</pre>
+        {% endif %}
+      </div>
+    {% else %}
+      <p>No SMS messages returned yet.</p>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="card"><p>{% if attempts %}No confirmed SMSPool orders yet.{% else %}You have no SMSPool orders yet.{% endif %}</p></div>
+{% endfor %}
+{% endblock %}

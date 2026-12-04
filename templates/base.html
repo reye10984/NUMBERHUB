@@ -7,9 +7,9 @@
 <body>
 <header><a class="brand" href="/">NumberHub</a>
 {% if g.user %}<nav>
-<a href="{{ url_for('dashboard') }}">Dashboard</a><a href="{{ url_for('wallet_page') }}">Wallet</a><a href="{{ url_for('five_sim_catalogue') }}">Get Number</a>
+<a href="{{ url_for('dashboard') }}">Dashboard</a><a href="{{ url_for('wallet_page') }}">Wallet</a><a href="{{ url_for('five_sim_catalogue') }}">5SIM</a><a href="{{ url_for('smspool_catalogue') }}">SMSPool</a><a href="{{ url_for('smspool_orders') }}">SMSPool Orders</a>
 <a href="{{ url_for('history') }}">History</a><a href="{{ url_for('inbox') }}">Inbox</a>
-<a href="{{ url_for('provider_page') }}">5SIM Status</a><a href="{{ url_for('five_sim_catalogue') }}">5SIM Catalogue</a>
+<a href="{{ url_for('provider_page') }}">Provider Status</a>
 <form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link">Log out</button></form>
 </nav>{% endif %}</header>
 <main>

@@ -31,12 +31,14 @@
       <div class="nh-choice"><span>02</span><div><strong>Select a service</strong><small>Find the service you need</small></div></div>
     </div>
     <a class="nh-btn nh-btn-primary nh-full" href="{{ url_for('five_sim_catalogue') }}">Explore 5SIM catalogue <span>→</span></a>
+    <a class="nh-btn nh-btn-light nh-full" href="{{ url_for('smspool_catalogue') }}">Explore SMSPool catalogue <span>→</span></a>
     <p class="nh-note">Availability and pricing are provided by the connected provider. Review the final price before purchasing.</p>
   </article>
   <article class="nh-panel nh-quick-panel">
     <div class="nh-panel-heading"><div><h2>Quick actions</h2><p>Your most-used tools in one place.</p></div></div>
     <a class="nh-quick-link" href="{{ url_for('wallet_page') }}"><span class="nh-quick-icon">＋</span><span><strong>Add funds</strong><small>Top up your NumberHub wallet</small></span><b>›</b></a>
     <a class="nh-quick-link" href="{{ url_for('five_sim_catalogue') }}"><span class="nh-quick-icon">▣</span><span><strong>Get a number</strong><small>Browse countries and services</small></span><b>›</b></a>
+    <a class="nh-quick-link" href="{{ url_for('smspool_orders') }}"><span class="nh-quick-icon">▣</span><span><strong>SMSPool orders</strong><small>Track orders and refresh SMS</small></span><b>›</b></a>
     <a class="nh-quick-link" href="{{ url_for('history') }}"><span class="nh-quick-icon">↗</span><span><strong>Transactions &amp; history</strong><small>Review account activity</small></span><b>›</b></a>
     <a class="nh-quick-link" href="{{ url_for('inbox') }}"><span class="nh-quick-icon">✉</span><span><strong>SMS inbox</strong><small>View received messages</small></span><b>›</b></a>
   </article>
