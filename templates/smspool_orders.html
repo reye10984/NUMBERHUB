@@ -19,7 +19,7 @@
             <tr>
               <td>{{ attempt.service_id }}</td>
               <td>{{ attempt.status|title }}{% if attempt.error %}<br>{{ attempt.error }}{% endif %}</td>
-              <td>₦{{ "%.2f"|format(attempt.charge_kobo / 100) }}</td>
+              <td>₦{{ attempt.charge_kobo // 100 }}.{{ "%02d"|format(attempt.charge_kobo % 100) }}</td>
               <td>{{ attempt.provider_order_id or "Not confirmed" }}</td>
               <td>{{ attempt.created_at }} UTC</td>
             </tr>
@@ -35,7 +35,7 @@
     <h2>{{ r.service_name }} — {{ r.country }}</h2>
     <p><strong>Number:</strong> {{ r.phone or "Not returned by SMSPool" }}</p>
     <p><strong>Status:</strong> {{ r.status }}</p>
-    <p><strong>Charged:</strong> ₦{{ "%.2f"|format(r.customer_charge_kobo / 100) }}</p>
+    <p><strong>Charged:</strong> ₦{{ r.customer_charge_kobo // 100 }}.{{ "%02d"|format(r.customer_charge_kobo % 100) }}</p>
     <p><strong>Pool:</strong> {{ r.pool_id }}</p>
     <p><strong>Order ID:</strong> {{ r.provider_order_id }}</p>
     <p><strong>Created:</strong> {{ r.created_at }} UTC</p>

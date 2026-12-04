@@ -47,7 +47,7 @@
               <td>{{ offer.service_name }}</td>
               <td>{{ offer.pool_id }}</td>
               <td>${{ offer.price_usd }}</td>
-              <td>₦{{ '%.2f'|format(offer.charge_kobo / 100) }}</td>
+              <td>₦{{ offer.charge_kobo // 100 }}.{{ '%02d'|format(offer.charge_kobo % 100) }}</td>
               <td>
                 {% if configured %}
                   <form method="post" action="{{ url_for('smspool_buy') }}"

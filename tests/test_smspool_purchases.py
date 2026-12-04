@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import ANY, patch
 
 import smspool
-from app import create_app, smspool_customer_price_kobo
+from app import customer_price_kobo, create_app, smspool_customer_price_kobo
 
 
 class SMSPoolPurchaseFlowTests(unittest.TestCase):
@@ -164,6 +164,68 @@ class SMSPoolPurchaseFlowTests(unittest.TestCase):
             order,
             ("sms-test-123", "+15551234567", "United States", self.PRICE_KOBO),
         )
+
+    def test_thirty_percent_markup_is_displayed_and_charged_exactly(self):
+        self.fund_wallet(100000)
+        pricing = [{
+            "country": 1,
+            "country_name": "Nigeria",
+            "service": 12,
+            "service_name": "WhatsApp",
+            "pool": 3,
+            "price": "0.182",
+        }]
+        with patch("smspool.get_countries", return_value=[
+            {"ID": 1, "name": "Nigeria"},
+        ]), patch("smspool.get_pricing", return_value=pricing), patch(
+            "smspool.buy_sms",
+            return_value={
+                "success": 1,
+                "orders": [{
+                    "order_id": "sms-markup-123",
+                    "phonenumber": "5551234567",
+                    "cc": "234",
+                    "status": "Pending",
+                }],
+            },
+        ) as buy:
+            catalogue = self.client.get("/smspool/catalogue?country=1")
+            purchase = self.client.post("/smspool/catalogue/buy", data={
+                "csrf_token": self.csrf,
+                "country": "1",
+                "service_id": "12",
+                "pool_id": "3",
+                "expected_charge_kobo": "35490",
+                "purchase_token": "smspool-markup-token",
+            })
+
+        page = catalogue.get_data(as_text=True)
+        self.assertIn("₦354.90", page)
+        self.assertIn('name="expected_charge_kobo" value="35490"', page)
+        self.assertEqual(purchase.status_code, 302)
+        buy.assert_called_once_with(
+            "1", "12", "3", ANY, "smspool-markup-token"
+        )
+        with sqlite3.connect(self.db_path) as connection:
+            balance = connection.execute(
+                "SELECT SUM(amount_cents) FROM ledger WHERE user_id=?",
+                (self.user_id,),
+            ).fetchone()[0]
+            charge = connection.execute(
+                "SELECT customer_charge_kobo FROM smspool_orders WHERE provider_order_id=?",
+                ("sms-markup-123",),
+            ).fetchone()[0]
+        self.assertEqual(charge, 35490)
+        self.assertEqual(balance, 100000 - 35490)
+
+    def test_smspool_markup_does_not_change_five_sim_pricing(self):
+        with patch.dict(os.environ, {
+            "USD_TO_NGN_RATE": "1500",
+            "FIVE_SIM_MARKUP_PERCENT": "0",
+            "SMSPOOL_MARKUP_PERCENT": "30",
+        }):
+            self.assertEqual(customer_price_kobo("0.182"), 27300)
+            self.assertEqual(smspool_customer_price_kobo("0.182"), 35490)
 
     def test_insufficient_wallet_never_calls_provider_purchase(self):
         with self.pricing_patch(), patch("smspool.buy_sms") as buy:

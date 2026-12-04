@@ -119,10 +119,14 @@ def smspool_customer_price_kobo(provider_price):
         or markup < 0
     ):
         raise ValueError("Invalid SMSPool price")
+    ngn_price = price * rate
+    customer_price = ngn_price * (
+        Decimal(1) + markup / Decimal(100)
+    )
     charge = int(
-        (
-            price * rate * (Decimal(1) + markup / Decimal(100)) * 100
-        ).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+        (customer_price * 100).quantize(
+            Decimal("1"), rounding=ROUND_HALF_UP
+        )
     )
     if charge <= 0 or charge > 2**63 - 1:
         raise ValueError("SMSPool price is outside the supported wallet range")

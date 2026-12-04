@@ -15,7 +15,8 @@ wallet ledger is credited. Referrals and existing account history are retained.
 - `FIVE_SIM_MARKUP_PERCENT`: 5SIM customer markup percentage (default `30`).
 - `SMSPOOL_USD_TO_NGN_RATE`: optional SMSPool-specific conversion rate; defaults
   to `USD_TO_NGN_RATE`.
-- `SMSPOOL_MARKUP_PERCENT`: SMSPool customer markup percentage (default `30`).
+- `SMSPOOL_MARKUP_PERCENT`: SMSPool customer markup percentage applied after
+  USD-to-NGN conversion (default `30`); independent of the 5SIM markup setting.
 - `PAYSTACK_SECRET_KEY`: Paystack secret key for wallet deposits.
 - `PAYSTACK_CURRENCY`: Paystack transaction currency (default `NGN`).
 - `WALLET_MIN_DEPOSIT_KOBO` and `WALLET_MAX_DEPOSIT_KOBO`: allowed deposit bounds.
