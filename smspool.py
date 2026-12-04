@@ -143,3 +143,14 @@ def check_sms(order_id):
         params={"orderid": order_id},
         authenticated=True,
     )
+
+
+def cancel_sms(order_id):
+    """Request cancellation of one SMSPool order."""
+    if not isinstance(order_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", order_id):
+        raise SMSPoolError("Invalid SMSPool order ID.")
+    return api_request(
+        "/sms/cancel",
+        params={"orderid": order_id},
+        authenticated=True,
+    )

@@ -119,11 +119,14 @@ def smspool_customer_price_kobo(provider_price):
         or markup < 0
     ):
         raise ValueError("Invalid SMSPool price")
-    return int(
+    charge = int(
         (
             price * rate * (Decimal(1) + markup / Decimal(100)) * 100
         ).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
     )
+    if charge <= 0 or charge > 2**63 - 1:
+        raise ValueError("SMSPool price is outside the supported wallet range")
+    return charge
 
 
 def provider():
@@ -1090,6 +1093,7 @@ def create_app(config=None):
             flash("Could not reserve wallet funds. No provider order was submitted.", "error")
             return redirect(url_for("wallet_page"))
 
+        provider_order_id = None
         try:
             result = smspool.buy_sms(
                 country, service_id, pool_id, provider_price, token
@@ -1252,8 +1256,10 @@ def create_app(config=None):
                 pass
             d.execute(
                 """UPDATE smspool_purchase_attempts
-                   SET status='uncertain',error=?,updated_at=? WHERE token=?""",
+                   SET status='uncertain',provider_order_id=COALESCE(?,provider_order_id),
+                       error=?,updated_at=? WHERE token=?""",
                 (
+                    provider_order_id,
                     "Unexpected response or local persistence failure; reconcile with SMSPool before refunding",
                     now(),
                     token,
@@ -1278,7 +1284,10 @@ def create_app(config=None):
                       error,created_at,updated_at
                FROM smspool_purchase_attempts
                WHERE user_id=? AND status IN ('pending','uncertain')
-                 AND provider_order_id IS NULL
+                 AND NOT EXISTS (
+                     SELECT 1 FROM smspool_orders o
+                     WHERE o.provider_order_id=smspool_purchase_attempts.provider_order_id
+                 )
                ORDER BY id DESC LIMIT 50""",
             (g.user["id"],),
         ).fetchall()
@@ -1309,7 +1318,6 @@ def create_app(config=None):
         if not row:
             abort(404)
 
-        refund_transaction_started = False
         try:
             result = smspool.check_sms(row["provider_order_id"])
             if not isinstance(result, dict) or result.get("success") in (0, "0", False):
@@ -1332,14 +1340,14 @@ def create_app(config=None):
             else:
                 sms_json = row["sms_json"] or "[]"
 
-            if str(raw_status) == "6" and not row["refund_applied"]:
+            if str(raw_status) == "6":
                 d.execute("BEGIN IMMEDIATE")
-                refund_transaction_started = True
                 current = d.execute(
                     """SELECT customer_charge_kobo,refund_applied
                        FROM smspool_orders WHERE id=? AND user_id=?""",
                     (order_row_id, g.user["id"]),
                 ).fetchone()
+                credited = False
                 if current and not current["refund_applied"]:
                     stamp = now()
                     d.execute(
@@ -1354,33 +1362,147 @@ def create_app(config=None):
                             stamp,
                         ),
                     )
+                    credited = True
                     d.execute(
                         """UPDATE smspool_orders
                            SET status=?,sms_json=?,refund_applied=1,updated_at=?
                            WHERE id=? AND user_id=?""",
                         (status, sms_json, stamp, order_row_id, g.user["id"]),
                     )
+                    d.execute(
+                        """UPDATE smspool_purchase_attempts
+                           SET status='refunded',refund_applied=1,updated_at=?
+                           WHERE user_id=? AND provider_order_id=?""",
+                        (stamp, g.user["id"], row["provider_order_id"]),
+                    )
+                elif current:
+                    d.execute(
+                        """UPDATE smspool_orders
+                           SET status=?,sms_json=?,updated_at=?
+                           WHERE id=? AND user_id=?""",
+                        (status, sms_json, now(), order_row_id, g.user["id"]),
+                    )
                 d.execute("COMMIT")
-                refund_transaction_started = False
-                flash("SMSPool refunded this order. Your wallet has been credited.", "ok")
+                if credited:
+                    flash("SMSPool refunded this order. Your wallet has been credited.", "ok")
+                else:
+                    flash("SMSPool order status refreshed; its refund was already applied.", "ok")
             else:
-                d.execute(
-                    """UPDATE smspool_orders
-                       SET status=?,sms_json=?,updated_at=?
+                d.execute("BEGIN IMMEDIATE")
+                current = d.execute(
+                    """SELECT status FROM smspool_orders
                        WHERE id=? AND user_id=?""",
-                    (status, sms_json, now(), order_row_id, g.user["id"]),
-                )
+                    (order_row_id, g.user["id"]),
+                ).fetchone()
+                final_statuses = {"Received", "Cancelled", "Refunded"}
+                if current:
+                    if current["status"] in final_statuses:
+                        status = current["status"]
+                    d.execute(
+                        """UPDATE smspool_orders
+                           SET status=?,sms_json=?,updated_at=?
+                           WHERE id=? AND user_id=?""",
+                        (status, sms_json, now(), order_row_id, g.user["id"]),
+                    )
+                d.execute("COMMIT")
                 flash("SMSPool order status refreshed.", "ok")
+
         except smspool.SMSPoolError as exc:
             flash("Could not refresh SMSPool order: " + str(exc), "error")
         except Exception:
-            if refund_transaction_started:
-                try:
-                    d.execute("ROLLBACK")
-                except sqlite3.Error:
-                    pass
+            try:
+                d.execute("ROLLBACK")
+            except sqlite3.Error:
+                pass
             current_app.logger.exception("Could not save refreshed SMSPool order")
             flash("Could not save the SMSPool order update. Please try again.", "error")
+        return redirect(url_for("smspool_orders"))
+
+    @app.post("/smspool/orders/<int:order_row_id>/cancel")
+    @login_required
+    def smspool_cancel_order(order_row_id):
+        """Cancel a pending SMSPool order and refund the wallet once confirmed."""
+        import smspool
+
+        d = db()
+        row = d.execute(
+            """SELECT * FROM smspool_orders
+               WHERE id=? AND user_id=?""",
+            (order_row_id, g.user["id"]),
+        ).fetchone()
+        if not row:
+            abort(404)
+        if row["status"] not in ("Pending", "1") or row["refund_applied"]:
+            flash("Only pending SMSPool orders can be cancelled.", "error")
+            return redirect(url_for("smspool_orders"))
+
+        try:
+            result = smspool.cancel_sms(row["provider_order_id"])
+        except smspool.SMSPoolError as exc:
+            flash("Could not confirm SMSPool cancellation: " + str(exc), "error")
+            return redirect(url_for("smspool_orders"))
+
+        if not isinstance(result, dict) or result.get("success") not in (1, "1", True):
+            flash(
+                "SMSPool did not confirm cancellation. Your wallet charge remains unchanged.",
+                "error",
+            )
+            return redirect(url_for("smspool_orders"))
+
+        try:
+            d.execute("BEGIN IMMEDIATE")
+            current = d.execute(
+                """SELECT customer_charge_kobo,status,refund_applied
+                   FROM smspool_orders WHERE id=? AND user_id=?""",
+                (order_row_id, g.user["id"]),
+            ).fetchone()
+            credited = False
+            if (
+                current
+                and current["status"] not in ("Received", "Cancelled", "Refunded")
+                and not current["refund_applied"]
+            ):
+                stamp = now()
+                d.execute(
+                    """INSERT INTO ledger
+                       (user_id,amount_cents,kind,note,created_at)
+                       VALUES(?,?,?,?,?)""",
+                    (
+                        g.user["id"],
+                        current["customer_charge_kobo"],
+                        "purchase_refund",
+                        f"Refund for cancelled SMSPool order {row['provider_order_id']}",
+                        stamp,
+                    ),
+                )
+                d.execute(
+                    """UPDATE smspool_orders
+                       SET status='Cancelled',refund_applied=1,updated_at=?
+                       WHERE id=? AND user_id=?""",
+                    (stamp, order_row_id, g.user["id"]),
+                )
+                d.execute(
+                    """UPDATE smspool_purchase_attempts
+                       SET status='refunded',refund_applied=1,updated_at=?
+                       WHERE user_id=? AND provider_order_id=?""",
+                    (stamp, g.user["id"], row["provider_order_id"]),
+                )
+                credited = True
+            d.execute("COMMIT")
+            if credited:
+                flash("SMSPool cancelled the order. Your wallet has been refunded.", "ok")
+            else:
+                flash("SMSPool cancellation was confirmed; no additional refund was needed.", "ok")
+        except Exception:
+            try:
+                d.execute("ROLLBACK")
+            except sqlite3.Error:
+                pass
+            current_app.logger.exception("Could not persist SMSPool cancellation")
+            flash(
+                "SMSPool confirmed cancellation, but the wallet refund needs support review.",
+                "error",
+            )
         return redirect(url_for("smspool_orders"))
 
     return app

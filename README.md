@@ -31,7 +31,8 @@ the selected provider price, reserves the wallet amount in the ledger, and sends
 an idempotent one-number order. Definitive provider rejections are refunded to
 the wallet; uncertain results keep funds reserved for reconciliation to prevent
 duplicate orders. An SMSPool order later reported as refunded by SMSPool is
-credited back to the wallet once.
+credited back to the wallet once. Pending SMSPool orders can be cancelled from
+the order page; the wallet is refunded only after SMSPool confirms cancellation.
 
 Purchasing submits a real order and can spend the provider account balance.
 Do not submit a purchase unless the customer and provider account are intended

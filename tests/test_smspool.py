@@ -63,6 +63,26 @@ class SMSPoolClientTests(unittest.TestCase):
         self.assertEqual(result["status"], 3)
 
     @patch("smspool.urllib.request.urlopen")
+    def test_cancel_uses_authenticated_form_request(self, urlopen):
+        urlopen.return_value = self.Response({"success": 1})
+
+        with patch.dict(os.environ, {"SMSPOOL_API_KEY": "test-key"}):
+            result = smspool.cancel_sms("order-123")
+
+        request = urlopen.call_args.args[0]
+        self.assertEqual(request.full_url, "https://api.smspool.net/sms/cancel")
+        self.assertEqual(request.get_header("Authorization"), "Bearer test-key")
+        self.assertEqual(parse_qs(request.data.decode("utf-8")), {"orderid": ["order-123"]})
+        self.assertEqual(result["success"], 1)
+
+    @patch("smspool.urllib.request.urlopen")
+    def test_cancel_rejects_invalid_order_ids_before_network_call(self, urlopen):
+        with self.assertRaises(smspool.SMSPoolError):
+            smspool.cancel_sms("order/123")
+
+        urlopen.assert_not_called()
+
+    @patch("smspool.urllib.request.urlopen")
     def test_definitive_rejection_classification(self, urlopen):
         urlopen.side_effect = HTTPError(
             "https://api.smspool.net/purchase/sms", 422, "Unprocessable", {}, None
@@ -73,6 +93,19 @@ class SMSPoolClientTests(unittest.TestCase):
                 smspool.buy_sms("1", "12", "3", "0.20", "purchase-attempt-token")
 
         self.assertTrue(raised.exception.definitive)
+
+    @patch("smspool.urllib.request.urlopen")
+    def test_http_error_does_not_echo_api_key(self, urlopen):
+        secret = "sms-pool-super-secret-test-key"
+        urlopen.side_effect = HTTPError(
+            "https://api.smspool.net/sms/check", 401, "Unauthorized", {}, None
+        )
+
+        with patch.dict(os.environ, {"SMSPOOL_API_KEY": secret}):
+            with self.assertRaises(smspool.SMSPoolError) as raised:
+                smspool.check_sms("order-123")
+
+        self.assertNotIn(secret, str(raised.exception))
 
 
 if __name__ == "__main__":

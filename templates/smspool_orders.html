@@ -46,6 +46,14 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button type="submit">Refresh status and SMS</button>
     </form>
+    {% if r.status in ["Pending", "1"] and not r.refund_applied %}
+      <form method="post"
+            action="{{ url_for('smspool_cancel_order', order_row_id=r.id) }}"
+            onsubmit="return confirm('Cancel this pending SMSPool order? The wallet is refunded only after SMSPool confirms cancellation.');">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit">Cancel pending order</button>
+      </form>
+    {% endif %}
 
     <h3>SMS messages</h3>
     {% for message in r.sms_messages %}
