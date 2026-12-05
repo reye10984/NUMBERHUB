@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Admin Dashboard</h1>
+<div class="card">
+<h2>Platform overview</h2>
+<p>Total users: {{ stats.users }}</p>
+<p>Administrator accounts: {{ stats.admins }}</p>
+<p>Net wallet ledger total: ₦{{ stats.wallet_total|money }}</p>
+<p>5SIM orders: {{ stats.five_sim_orders }}</p>
+<p>SMSPool orders: {{ stats.smspool_orders }}</p>
+</div>
+<div class="card">
+<h2>Recent users</h2>
+{% for user in recent_users %}
+<p>{{ user.email }} — {{ user.role }} — {{ user.created_at }}</p>
+{% else %}<p>No users found.</p>{% endfor %}
+</div>
+<div class="card">
+<h2>Recent wallet transactions</h2>
+{% for tx in recent_transactions %}
+<p>{{ tx.email }} — ₦{{ tx.amount_cents|money }} — {{ tx.kind }} — {{ tx.created_at }}</p>
+{% else %}<p>No transactions found.</p>{% endfor %}
+</div>
+{% endblock %}

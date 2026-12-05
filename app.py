@@ -18,7 +18,8 @@ from paystack import (
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, email TEXT UNIQUE NOT NULL,
   password_hash TEXT NOT NULL, created_at TEXT NOT NULL,
-  referral_code TEXT UNIQUE, referred_by INTEGER REFERENCES users(id));
+  referral_code TEXT UNIQUE, referred_by INTEGER REFERENCES users(id),
+  role TEXT NOT NULL DEFAULT 'CUSTOMER');
 CREATE TABLE IF NOT EXISTS ledger(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id),
   amount_cents INTEGER NOT NULL, kind TEXT NOT NULL, note TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS numbers(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id),
@@ -224,6 +225,10 @@ def create_app(config=None):
                 for row in boot.execute("PRAGMA table_info(users)")
             }
 
+        if "role" not in user_columns:
+            boot.execute("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'CUSTOMER'")
+        boot.execute("UPDATE users SET role='ADMIN' WHERE lower(email)=?", ("kelvindaniel1022@gmail.com",))
+
         if "referral_code" not in user_columns:
             boot.execute("ALTER TABLE users ADD COLUMN referral_code TEXT")
         if "referred_by" not in user_columns:
@@ -300,7 +305,7 @@ def create_app(config=None):
     def load_user():
         g.user = None
         if session.get("uid"):
-            g.user = db().execute("SELECT id,email FROM users WHERE id=?", (session["uid"],)).fetchone()
+            g.user = db().execute("SELECT id,email,role FROM users WHERE id=?", (session["uid"],)).fetchone()
         if request.method == "POST" and request.endpoint != "webhook_sms":
             if not hmac.compare_digest(session.get("csrf", "x"), request.form.get("csrf_token", "")):
                 abort(400, "Invalid or missing form token. Reload the page and try again.")
@@ -310,6 +315,16 @@ def create_app(config=None):
         def w(*a, **k):
             if not g.user:
                 return redirect(url_for("login"))
+            return f(*a, **k)
+        return w
+
+    def admin_required(f):
+        @wraps(f)
+        def w(*a, **k):
+            if not g.user:
+                return redirect(url_for("login"))
+            if g.user["role"] != "ADMIN":
+                abort(403)
             return f(*a, **k)
         return w
 
@@ -393,14 +408,17 @@ def create_app(config=None):
         if request.method == "POST":
             email = request.form.get("email", "").strip().lower()
             u = db().execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
-            if u and check_password_hash(u["password_hash"], request.form.get("password", "")):
+            selected_role = request.form.get("account_type", "customer").strip().lower()
+            actual_role = u["role"] if u else None
+            role_matches = ((selected_role == "admin" and actual_role == "ADMIN") or (selected_role == "customer" and actual_role == "CUSTOMER"))
+            if u and check_password_hash(u["password_hash"], request.form.get("password", "")) and role_matches:
                 csrf = session.get("csrf")
                 session.clear()
                 if csrf:
                     session["csrf"] = csrf
                 session["uid"] = u["id"]
-                return redirect(url_for("dashboard"))
-            flash("Incorrect email or password.", "error")
+                return redirect(url_for("admin_dashboard" if actual_role == "ADMIN" else "dashboard"))
+            flash("Incorrect email, password, or account type.", "error")
         return render_template("login.html")
 
     @app.post("/logout")
@@ -468,6 +486,25 @@ def create_app(config=None):
             referral_link=referral_link,
             referral_count=referral_count,
         )
+
+    @app.get("/admin")
+    @admin_required
+    def admin_dashboard():
+        d = db()
+        stats = {
+            "users": d.execute("SELECT COUNT(*) FROM users").fetchone()[0],
+            "admins": d.execute("SELECT COUNT(*) FROM users WHERE role='ADMIN'").fetchone()[0],
+            "wallet_total": d.execute("SELECT COALESCE(SUM(amount_cents),0) FROM ledger").fetchone()[0],
+            "five_sim_orders": d.execute("SELECT COUNT(*) FROM five_sim_orders").fetchone()[0],
+            "smspool_orders": d.execute("SELECT COUNT(*) FROM smspool_orders").fetchone()[0],
+        }
+        recent_users = d.execute("SELECT id,email,role,created_at FROM users ORDER BY id DESC LIMIT 10").fetchall()
+        recent_transactions = d.execute(
+            """SELECT l.id,l.amount_cents,l.kind,l.note,l.created_at,u.email
+               FROM ledger l JOIN users u ON u.id=l.user_id ORDER BY l.id DESC LIMIT 10"""
+        ).fetchall()
+        return render_template("admin_dashboard.html", stats=stats,
+            recent_users=recent_users, recent_transactions=recent_transactions)
 
     @app.get("/wallet")
     @login_required

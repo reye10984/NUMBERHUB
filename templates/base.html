@@ -10,6 +10,7 @@
 <a href="{{ url_for('dashboard') }}">Dashboard</a><a href="{{ url_for('wallet_page') }}">Wallet</a><a href="{{ url_for('five_sim_catalogue') }}">5SIM</a><a href="{{ url_for('smspool_catalogue') }}">SMSPool</a><a href="{{ url_for('smspool_orders') }}">SMSPool Orders</a>
 <a href="{{ url_for('history') }}">History</a><a href="{{ url_for('inbox') }}">Inbox</a>
 <a href="{{ url_for('provider_page') }}">Provider Status</a>
+{% if g.user.role == "ADMIN" %}<a href="{{ url_for('admin_dashboard') }}">Admin</a>{% endif %}
 <form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link">Log out</button></form>
 </nav>{% endif %}</header>
 <main>
