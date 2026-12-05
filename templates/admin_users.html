@@ -18,6 +18,7 @@
   {% for user in users %}
     <div>
       <strong>{{ user.email }}</strong><br>
+      <a href="{{ url_for('admin_user_details', user_id=user.id) }}">View Details</a><br>
       Role: {{ user.role }}<br>
       Wallet: ₦{{ user.wallet_balance|money }}<br>
       Registered: {{ user.created_at }}

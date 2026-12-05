@@ -524,6 +524,51 @@ def create_app(config=None):
         ).fetchall()
         return render_template("admin_users.html", users=rows, search=search)
 
+    @app.get("/admin/users/<int:user_id>")
+    @admin_required
+    def admin_user_details(user_id):
+        d = db()
+        user = d.execute(
+            "SELECT id, email, role, created_at FROM users WHERE id=?",
+            (user_id,),
+        ).fetchone()
+
+        if not user:
+            abort(404)
+
+        ledger_rows = d.execute(
+            """SELECT id, amount_cents, kind, note, created_at
+               FROM ledger WHERE user_id=?
+               ORDER BY id DESC LIMIT 100""",
+            (user_id,),
+        ).fetchall()
+
+        five_sim_rows = d.execute(
+            """SELECT id, provider_order_id, phone, country, product,
+                      status, customer_charge_kobo, created_at, updated_at
+               FROM five_sim_orders WHERE user_id=?
+               ORDER BY id DESC LIMIT 100""",
+            (user_id,),
+        ).fetchall()
+
+        smspool_rows = d.execute(
+            """SELECT id, provider_order_id, phone, country, service_name,
+                      pool_id, status, customer_charge_kobo, created_at,
+                      updated_at
+               FROM smspool_orders WHERE user_id=?
+               ORDER BY id DESC LIMIT 100""",
+            (user_id,),
+        ).fetchall()
+
+        return render_template(
+            "admin_user_details.html",
+            user=user,
+            wallet_balance=balance(d, user_id),
+            ledger=ledger_rows,
+            five_sim_orders=five_sim_rows,
+            smspool_orders=smspool_rows,
+        )
+
     @app.get("/wallet")
     @login_required
     def wallet_page():

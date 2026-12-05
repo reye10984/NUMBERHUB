@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Customer Details</h1>
+
+<div class="card">
+  <p><a href="{{ url_for('admin_users') }}">Back to User Management</a></p>
+  <h2>{{ user.email }}</h2>
+  <p>Account ID: {{ user.id }}</p>
+  <p>Role: {{ user.role }}</p>
+  <p>Registered: {{ user.created_at }} UTC</p>
+  <p><strong>Wallet balance: ₦{{ wallet_balance|money }}</strong></p>
+</div>
+
+<div class="card">
+  <h2>Wallet Transactions</h2>
+  <div style="overflow-x:auto">
+    <table>
+      <tr><th>Date</th><th>Type</th><th>Note</th><th>Amount</th></tr>
+      {% for item in ledger %}
+      <tr>
+        <td>{{ item.created_at }}</td>
+        <td>{{ item.kind }}</td>
+        <td>{{ item.note }}</td>
+        <td>₦{{ item.amount_cents|money }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="4">No wallet transactions.</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h2>5SIM Orders</h2>
+  <div style="overflow-x:auto">
+    <table>
+      <tr><th>Order ID</th><th>Product</th><th>Country</th><th>Phone</th><th>Status</th><th>Charged</th><th>Created</th></tr>
+      {% for item in five_sim_orders %}
+      <tr>
+        <td>{{ item.provider_order_id }}</td>
+        <td>{{ item.product }}</td>
+        <td>{{ item.country }}</td>
+        <td>{{ item.phone }}</td>
+        <td>{{ item.status }}</td>
+        <td>₦{{ item.customer_charge_kobo|money }}</td>
+        <td>{{ item.created_at }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7">No 5SIM orders.</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h2>SMSPool Orders</h2>
+  <div style="overflow-x:auto">
+    <table>
+      <tr><th>Order ID</th><th>Service</th><th>Country</th><th>Phone</th><th>Pool</th><th>Status</th><th>Charged</th><th>Created</th></tr>
+      {% for item in smspool_orders %}
+      <tr>
+        <td>{{ item.provider_order_id }}</td>
+        <td>{{ item.service_name }}</td>
+        <td>{{ item.country }}</td>
+        <td>{{ item.phone or "Not returned" }}</td>
+        <td>{{ item.pool_id }}</td>
+        <td>{{ item.status }}</td>
+        <td>₦{{ item.customer_charge_kobo|money }}</td>
+        <td>{{ item.created_at }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="8">No SMSPool orders.</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+</div>
+{% endblock %}
