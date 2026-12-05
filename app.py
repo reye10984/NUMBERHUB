@@ -305,7 +305,10 @@ def create_app(config=None):
             email = request.form.get("email", "").strip().lower()
             u = db().execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
             if u and check_password_hash(u["password_hash"], request.form.get("password", "")):
+                csrf = session.get("csrf")
                 session.clear()
+                if csrf:
+                    session["csrf"] = csrf
                 session["uid"] = u["id"]
                 return redirect(url_for("dashboard"))
             flash("Incorrect email or password.", "error")
