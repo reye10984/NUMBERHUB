@@ -1,5 +1,5 @@
 {% extends "base.html" %}{% block body %}<h1>Number request history</h1>
-<p>New numbers are purchased through 5SIM. This page may contain older records.</p>
+<p>This page may contain older number records. View recent provider orders in <a href="{{ url_for('five_sim_orders') }}">5SIM orders</a> or <a href="{{ url_for('smspool_orders') }}">SMSPool orders</a>.</p>
 <div class="scroll"><table><tr><th>Number</th><th>Status</th><th>Requested (UTC)</th></tr>
 {% for r in rows if not r.is_demo %}<tr><td>{{ r.number }}</td><td>{{ r.status }}</td><td>{{ r.created_at }}</td></tr>
-{% else %}<tr><td colspan="3">No real number requests are recorded here. View your 5SIM orders.</td></tr>{% endfor %}</table></div>{% endblock %}
+{% else %}<tr><td colspan="3">No older number requests are recorded here.</td></tr>{% endfor %}</table></div>{% endblock %}

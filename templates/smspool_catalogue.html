@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>SMSPool Catalogue</h1>
+
+<div class="card">
+  <p>Browse live SMSPool prices. Your NumberHub wallet is charged only after the price is rechecked. Stock is confirmed by SMSPool when you order.</p>
+  <p><a href="{{ url_for('smspool_orders') }}">View my SMSPool orders</a> · <a href="{{ url_for('five_sim_orders') }}">View my 5SIM orders</a></p>
+
+  {% if error %}
+    <p class="err">{{ error }}</p>
+  {% endif %}
+  {% if not configured %}
+    <p class="err">Purchases require SMSPOOL_API_KEY in the hosting environment.</p>
+  {% endif %}
+
+  <form method="get" action="{{ url_for('smspool_catalogue') }}">
+    <label for="country">Country</label>
+    <select name="country" id="country">
+      {% for item in countries %}
+        <option value="{{ item.ID }}" {% if item.ID|string == selected_country %}selected{% endif %}>
+          {{ item.name }}{% if item.short_name %} ({{ item.short_name }}){% endif %}
+        </option>
+      {% endfor %}
+    </select>
+
+    <label for="q">Search services</label>
+    <input id="q" name="q" value="{{ query }}" placeholder="WhatsApp, Telegram, Google">
+    <button type="submit">Load live prices</button>
+  </form>
+</div>
+
+{% if offers %}
+  <div class="card">
+    <h2>Services</h2>
+    <p>SMSPool prices are refreshed when this page loads and before purchase.</p>
+    <div style="overflow-x:auto">
+      <table>
+        <thead>
+          <tr>
+            <th>Service</th><th>Pool</th><th>SMSPool price (USD)</th>
+            <th>Your price (NGN)</th><th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for offer in offers %}
+            <tr>
+              <td>{{ offer.service_name }}</td>
+              <td>{{ offer.pool_id }}</td>
+              <td>${{ offer.price_usd }}</td>
+              <td>₦{{ offer.charge_kobo // 100 }}.{{ '%02d'|format(offer.charge_kobo % 100) }}</td>
+              <td>
+                {% if configured %}
+                  <form method="post" action="{{ url_for('smspool_buy') }}"
+                        onsubmit="return confirm('Confirm this one-number purchase using your NumberHub wallet? SMSPool will recheck availability and the live price.');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="country" value="{{ selected_country }}">
+                    <input type="hidden" name="service_id" value="{{ offer.service_id }}">
+                    <input type="hidden" name="pool_id" value="{{ offer.pool_id }}">
+                    <input type="hidden" name="expected_charge_kobo" value="{{ offer.charge_kobo }}">
+                    <input type="hidden" name="purchase_token" value="{{ purchase_token }}">
+                    <button type="submit">Buy number</button>
+                  </form>
+                {% else %}
+                  Not configured
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% elif not error %}
+  <div class="card"><p>No priced services were returned for this country and search.</p></div>
+{% endif %}
+{% endblock %}

@@ -1,16 +1,21 @@
 {% extends "base.html" %}{% block body %}
-<h1>5SIM Configuration</h1>
+<h1>Provider Configuration</h1>
 <div class="card">
-<p>NumberHub uses 5SIM for its number catalogue, activation orders, and SMS status checks.</p>
-
+<h2>5SIM</h2>
 {% if status.get("FIVE_SIM_API_KEY") %}
 <p><strong>API key configuration:</strong> Configured</p>
-<p>The hosting environment contains a 5SIM API key. This does not guarantee that every purchase or SMS request will succeed.</p>
 {% else %}
-<p><strong>API key configuration:</strong> Missing</p>
-<p>Set FIVE_SIM_API_KEY in your hosting environment, then redeploy.</p>
+<p><strong>API key configuration:</strong> Missing. Set FIVE_SIM_API_KEY in the hosting environment.</p>
 {% endif %}
+<p>5SIM catalogue, activation orders, and SMS status checks remain available independently.</p>
 
-<p>SMS messages appear in an order only when 5SIM returns them.</p>
+<h2>SMSPool</h2>
+{% if status.get("SMSPOOL_API_KEY") %}
+<p><strong>API key configuration:</strong> Configured</p>
+{% else %}
+<p><strong>API key configuration:</strong> Missing. Set SMSPOOL_API_KEY in the hosting environment.</p>
+{% endif %}
+<p>SMSPool live pricing, wallet-funded orders, and SMS status checks require the corresponding API key.</p>
+<p>API key values are never displayed here.</p>
 </div>
 {% endblock %}
