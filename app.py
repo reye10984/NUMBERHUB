@@ -506,6 +506,24 @@ def create_app(config=None):
         return render_template("admin_dashboard.html", stats=stats,
             recent_users=recent_users, recent_transactions=recent_transactions)
 
+    @app.get("/admin/users")
+    @admin_required
+    def admin_users():
+        d = db()
+        search = request.args.get("q", "").strip()
+        rows = d.execute(
+            """SELECT u.id, u.email, u.role, u.created_at,
+                      COALESCE(SUM(l.amount_cents), 0) AS wallet_balance
+               FROM users u
+               LEFT JOIN ledger l ON l.user_id = u.id
+               WHERE lower(u.email) LIKE lower(?)
+               GROUP BY u.id, u.email, u.role, u.created_at
+               ORDER BY u.id DESC
+               LIMIT 100""",
+            (f"%{search}%",),
+        ).fetchall()
+        return render_template("admin_users.html", users=rows, search=search)
+
     @app.get("/wallet")
     @login_required
     def wallet_page():

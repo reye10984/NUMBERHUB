@@ -46,4 +46,25 @@ class AppTests(Base):
         with mock.patch.dict(os.environ, {"FIVE_SIM_API_KEY":"test-key"}):
             self.assertEqual(provider()["mode"], "5sim")
 
+    def test_customer_cannot_access_admin_users(self):
+        self.signup()
+        response = self.c.get("/admin/users")
+        self.assertEqual(response.status_code, 403)
+
+    def test_admin_can_search_users(self):
+        self.signup()
+        import sqlite3
+        conn = sqlite3.connect(self.app.config["DATABASE"])
+        conn.execute(
+            "UPDATE users SET role='ADMIN' WHERE email=?",
+            ("a@example.com",),
+        )
+        conn.commit()
+        conn.close()
+
+        response = self.c.get("/admin/users?q=a@example.com")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"a@example.com", response.data)
+        self.assertIn(b"User Management", response.data)
+
 if __name__ == "__main__": unittest.main()

@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block body %}
 <h1>Admin Dashboard</h1>
+<p><a href="{{ url_for('admin_users') }}">Manage Users</a></p>
 <div class="card">
 <h2>Platform overview</h2>
 <p>Total users: {{ stats.users }}</p>

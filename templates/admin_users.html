@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>User Management</h1>
+
+<div class="card">
+  <form method="get" action="{{ url_for('admin_users') }}">
+    <label for="q">Search by email</label>
+    <input id="q" name="q" type="search" value="{{ search }}"
+           placeholder="Enter customer email">
+    <button type="submit">Search</button>
+    <a href="{{ url_for('admin_users') }}">Clear</a>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Registered users (maximum 100)</h2>
+  <p>Results: {{ users|length }}</p>
+  {% for user in users %}
+    <div>
+      <strong>{{ user.email }}</strong><br>
+      Role: {{ user.role }}<br>
+      Wallet: ₦{{ user.wallet_balance|money }}<br>
+      Registered: {{ user.created_at }}
+    </div>
+    <hr>
+  {% else %}
+    <p>No matching users found.</p>
+  {% endfor %}
+</div>
+{% endblock %}
